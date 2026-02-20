@@ -9,6 +9,7 @@ from reportlab.pdfgen import canvas
 from pathlib import Path
 import os
 from reportlab.lib import colors as rl_colors
+import re
 
 def generate_pdf():
     name = entry_name.get().strip()
@@ -20,8 +21,12 @@ def generate_pdf():
         linkedin = 'https://' + linkedin
     about = text_about.get("1.0", tk.END).strip()
     degree = entry_degree.get().strip()
-    school_12 = entry_12th.get().strip()
-    school_10 = entry_10th.get().strip()
+    degree_cgpa = entry_degree_cgpa.get().strip() if 'entry_degree_cgpa' in globals() else ''
+    college = entry_college.get().strip() if 'entry_college' in globals() else ''
+    school_12 = entry_12th_school.get().strip() if 'entry_12th_school' in globals() else ''
+    perc_12 = entry_12th.get().strip() if 'entry_12th' in globals() else ''
+    school_10 = entry_10th_school.get().strip() if 'entry_10th_school' in globals() else ''
+    perc_10 = entry_10th.get().strip() if 'entry_10th' in globals() else ''
     projects = text_projects.get("1.0", tk.END).strip()
     internships = text_internships.get("1.0", tk.END).strip()
     certifications = text_certifications.get("1.0", tk.END).strip()
@@ -31,6 +36,35 @@ def generate_pdf():
     if not name:
         messagebox.showerror("Error", "Name is required!")
         return
+
+    # Validate email
+    if not email:
+        messagebox.showerror("Error", "Email is required!")
+        return
+    email_pattern = r'^[\w\.-]+@[\w\.-]+\.\w+$'
+    if not re.match(email_pattern, email):
+        messagebox.showerror("Error", "Please enter a valid email address.")
+        return
+
+    # Validate phone - ensure exactly 10 digits
+    phone_digits = ''.join(ch for ch in phone if ch.isdigit())
+    if len(phone_digits) != 10:
+        messagebox.showerror("Error", "Phone must be exactly 10 digits.")
+        return
+    phone = phone_digits
+
+    # Validate Degree CGPA if provided (numeric, 0-10)
+    if degree_cgpa:
+        try:
+            cgpa_val = float(degree_cgpa.replace(',', '.'))
+        except ValueError:
+            messagebox.showerror("Error", "Degree CGPA must be a number (e.g. 8.5).")
+            return
+        if not (0 <= cgpa_val <= 10):
+            messagebox.showerror("Error", "Degree CGPA must be between 0 and 10.")
+            return
+        # normalize formatting
+        degree_cgpa = str(cgpa_val).rstrip('0').rstrip('.')
 
     try:
         downloads = Path.home() / "Downloads"
@@ -146,12 +180,29 @@ def generate_pdf():
         add_section_title("EDUCATION")
         edu_style = ParagraphStyle('Education', parent=normal, fontSize=10, spaceAfter=5,
                                   textColor=rl_colors.HexColor(TEXT_COLOR))
-        if degree:
-            elements.append(Paragraph(f"<b>Degree:</b> {degree}", edu_style))
-        if school_12:
-            elements.append(Paragraph(f"<b>12th:</b> {school_12}", edu_style))
-        if school_10:
-            elements.append(Paragraph(f"<b>10th:</b> {school_10}", edu_style))
+        if degree or degree_cgpa or college:
+            deg_text = ''
+            if degree:
+                deg_text += degree
+                if degree_cgpa:
+                    deg_text += f' (CGPA: {degree_cgpa})'
+            if college:
+                deg_text += (f', {college}' if deg_text else college)
+            elements.append(Paragraph(f"<b>Degree:</b> {deg_text}", edu_style))
+        if school_12 or perc_12:
+            s12 = ''
+            if school_12:
+                s12 += school_12
+            if perc_12:
+                s12 += (f' - {perc_12}' if s12 else perc_12)
+            elements.append(Paragraph(f"<b>12th:</b> {s12}", edu_style))
+        if school_10 or perc_10:
+            s10 = ''
+            if school_10:
+                s10 += school_10
+            if perc_10:
+                s10 += (f' - {perc_10}' if s10 else perc_10)
+            elements.append(Paragraph(f"<b>10th:</b> {s10}", edu_style))
         elements.append(Spacer(1, 0.15 * inch))
 
         # Projects
@@ -319,9 +370,9 @@ entry_name = make_entry(row, 2, colspan=3)
 row += 1
 
 # Email and Phone side by side
-make_label(row, 1, "Email")
+make_label(row, 1, "Email *")
 entry_email = make_entry(row, 2)
-make_label(row, 3, "Phone")
+make_label(row, 3, "Phone *")
 entry_phone = make_entry(row, 4)
 row += 1
 
@@ -351,16 +402,30 @@ section_label = tk.Label(main_frame, text="EDUCATION", font=tkfont.Font(root=roo
 section_label.grid(row=row, column=0, columnspan=6, sticky='w', padx=20, pady=(10, 10))
 row += 1
 
-# Degree and 12th side by side
+# Degree and Degree CGPA side by side
 make_label(row, 1, "Degree")
 entry_degree = make_entry(row, 2)
-make_label(row, 3, "12th Grade")
+make_label(row, 3, "Degree CGPA")
+entry_degree_cgpa = make_entry(row, 4)
+row += 1
+
+# College Name (spans 3 cols)
+make_label(row, 1, "College Name")
+entry_college = make_entry(row, 2, colspan=3)
+row += 1
+
+# 12th School and Percentage side by side
+make_label(row, 1, "12th School")
+entry_12th_school = make_entry(row, 2)
+make_label(row, 3, "12th Percentage")
 entry_12th = make_entry(row, 4)
 row += 1
 
-# 10th Grade (spans 2 cols)
-make_label(row, 1, "10th Grade")
-entry_10th = make_entry(row, 2, colspan=3)
+# 10th School and Percentage side by side
+make_label(row, 1, "10th School")
+entry_10th_school = make_entry(row, 2)
+make_label(row, 3, "10th Percentage")
+entry_10th = make_entry(row, 4)
 row += 1
 
 row = add_section_divider(row)
